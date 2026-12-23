@@ -1,5 +1,5 @@
 ---
-title: Mdblist For Google
+title: MDBList For Google
 summary: >-
   An unofficial web extension to add movies and TV shows from Google Search
   directly to your MDBList watchlist.
