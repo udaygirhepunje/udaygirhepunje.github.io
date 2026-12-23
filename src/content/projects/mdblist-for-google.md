@@ -34,5 +34,5 @@ links:
     url: https://github.com/udaygirhepunje/mdblist-for-google/releases/latest
 featured: true
 hidden: false
-order: 1
+order: 0
 ---
