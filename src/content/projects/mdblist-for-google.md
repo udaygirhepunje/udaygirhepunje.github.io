@@ -32,6 +32,8 @@ links:
     url: https://addons.mozilla.org/firefox/addon/mdblist-for-google/
   - label: Download for chrome
     url: https://github.com/udaygirhepunje/mdblist-for-google/releases/latest
+  - label: Github
+    url: https://github.com/udaygirhepunje/mdblist-for-google
 featured: true
 hidden: false
 order: 0
