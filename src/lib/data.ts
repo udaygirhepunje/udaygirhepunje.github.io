@@ -49,19 +49,65 @@ export async function getJournal() {
   );
 }
 
+const cleanUrl = (url: string) => url.trim().toLowerCase().replace(/\/+$/, '');
+
+export function getGithubRepoUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname.toLowerCase();
+    if (hostname !== 'github.com' && hostname !== 'www.github.com') return null;
+
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    if (segments.length < 2) return null;
+
+    const [owner, repo] = segments;
+    if (['apps', 'marketplace', 'orgs', 'sponsors', 'topics'].includes(owner.toLowerCase())) {
+      return null;
+    }
+
+    return `https://github.com/${owner.toLowerCase()}/${repo.toLowerCase().replace(/\.git$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+export function isGithubRepoLink(url: string, githubUrl?: string): boolean {
+  const repoUrl = getGithubRepoUrl(url);
+  if (!repoUrl || cleanUrl(url) !== repoUrl) return false;
+  if (!githubUrl) return true;
+  return repoUrl === getGithubRepoUrl(githubUrl);
+}
+
 export async function getProjects() {
   const custom = await getCollection('projects');
 
-  const cleanUrl = (url: string) => url.toLowerCase().replace(/\/+$/, '');
   const githubByUrl = new Map(
-    githubData.projects.map((repo) => [cleanUrl(repo.url), repo]),
+    githubData.projects.map((repo) => [getGithubRepoUrl(repo.url) || cleanUrl(repo.url), repo]),
   );
 
   const customProjects = custom.filter((entry) => !entry.data.hidden).map((entry) => {
-    const ghLink = entry.data.links.find(
-      (link) => link.label.toLowerCase() === 'github' || link.url.includes('github.com'),
-    );
-    const ghRepo = ghLink ? githubByUrl.get(cleanUrl(ghLink.url)) : undefined;
+    const linksWithRepo = entry.data.links.map((link) => ({
+      link,
+      repoUrl: getGithubRepoUrl(link.url),
+      isExactRepo: (() => {
+        const repoUrl = getGithubRepoUrl(link.url);
+        return Boolean(repoUrl && cleanUrl(link.url) === repoUrl);
+      })(),
+      isGithubLabel: link.label.trim().toLowerCase() === 'github',
+    }));
+
+    const matchedEntry =
+      linksWithRepo.find((item) => item.repoUrl && githubByUrl.has(item.repoUrl) && item.isExactRepo) ||
+      linksWithRepo.find((item) => item.repoUrl && githubByUrl.has(item.repoUrl) && item.isGithubLabel) ||
+      linksWithRepo.find((item) => item.repoUrl && githubByUrl.has(item.repoUrl));
+
+    const ghLink =
+      matchedEntry?.link ||
+      linksWithRepo.find((item) => item.isExactRepo && item.isGithubLabel)?.link ||
+      linksWithRepo.find((item) => item.isExactRepo)?.link ||
+      linksWithRepo.find((item) => item.repoUrl)?.link;
+
+    const ghRepo = matchedEntry?.repoUrl ? githubByUrl.get(matchedEntry.repoUrl) : undefined;
 
     return {
       source: 'custom' as const,
@@ -88,11 +134,21 @@ export async function getProjects() {
   });
 
   const customUrls = new Set(
-    customProjects.flatMap((project) => project.links.map((link) => cleanUrl(link.url))),
+    customProjects.flatMap((project) =>
+      project.links.flatMap((link) => {
+        const cleaned = cleanUrl(link.url);
+        const repoUrl = getGithubRepoUrl(link.url);
+        return repoUrl ? [cleaned, repoUrl] : [cleaned];
+      }),
+    ),
   );
+  const customSlugs = new Set(customProjects.map((project) => project.slug));
 
   const githubProjects = githubData.projects
-    .filter((repo) => !customUrls.has(cleanUrl(repo.url)))
+    .filter((repo) => {
+      const repoKey = getGithubRepoUrl(repo.url) || cleanUrl(repo.url);
+      return !customUrls.has(repoKey) && !customSlugs.has(slugify(repo.name));
+    })
     .map((repo, index) => ({
       source: 'github' as const,
       slug: slugify(repo.name),

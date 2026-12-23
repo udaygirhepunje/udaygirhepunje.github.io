@@ -2,7 +2,7 @@
 import { render } from 'astro:content';
 import ImageLightbox from '../../components/ImageLightbox.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getProjects } from '../../lib/data';
+import { getProjects, isGithubRepoLink } from '../../lib/data';
 
 export async function getStaticPaths() {
   const projects = await getProjects();
@@ -26,7 +26,7 @@ const hasCustomContent = Boolean(Content && project.entry?.body && project.entry
         <p class="eyebrow">{project.role}{project.duration ? ` · ${project.duration}` : ''}</p>
         <div class="actions">
           {project.links.map((link) => {
-            const isGithub = link.label.toLowerCase() === 'github' || link.url.includes('github.com');
+            const isGithub = isGithubRepoLink(link.url, project.githubUrl);
             return (
               <a class="button" href={link.url} target="_blank" rel="noreferrer">
                 <span>{link.label}</span>
